@@ -10290,17 +10290,20 @@
       // Active User & Role (Purge legacy seeded weight/height defaults once)
       const [currentUser, setCurrentUser] = useState(() => {
         try {
-          if (localStorage.getItem('fm_clean_defaults_v4') !== 'true') {
+          if (localStorage.getItem('fm_clean_defaults_v5') !== 'true') {
             const legacyRaw = localStorage.getItem('fm_user');
             if (legacyRaw) {
               try {
                 const legacyUser = JSON.parse(legacyRaw);
-                if (legacyUser && (legacyUser.currentWeightKg === 74.5 || legacyUser.currentWeightKg === 78.0)) {
+                const legacyW = parseFloat(legacyUser?.currentWeightKg);
+                const legacyH = parseFloat(legacyUser?.heightCm);
+                const legacyA = parseFloat(legacyUser?.age);
+                if (legacyUser && (legacyW === 74.5 || legacyW === 78)) {
                   localStorage.setItem('fm_user', JSON.stringify({
                     ...legacyUser,
                     currentWeightKg: '',
-                    heightCm: legacyUser.heightCm === 178 || legacyUser.heightCm === 180 ? '' : legacyUser.heightCm,
-                    age: legacyUser.age === 28 || legacyUser.age === 35 ? '' : legacyUser.age,
+                    heightCm: (legacyH === 178 || legacyH === 180) ? '' : legacyUser.heightCm,
+                    age: (legacyA === 28 || legacyA === 35) ? '' : legacyUser.age,
                     waistCm: '',
                     neckCm: '',
                     hipsCm: ''
@@ -10310,7 +10313,7 @@
             }
             localStorage.removeItem('fm_user_sessions');
             localStorage.removeItem('fm_visit_count');
-            localStorage.setItem('fm_clean_defaults_v4', 'true');
+            localStorage.setItem('fm_clean_defaults_v5', 'true');
           }
           const saved = localStorage.getItem('fm_user');
           return saved ? JSON.parse(saved) : DEFAULT_USER;
@@ -11252,6 +11255,7 @@
               {currentRoute === 'dashboard' && (
                 <DashboardView 
                   user={currentUser} 
+                  onUpdateUser={(updated) => setCurrentUser(prev => ({ ...prev, ...updated }))}
                   metrics={metrics} 
                   todayTotals={todayTotals} 
                   weightHistory={weightHistory}
@@ -11933,9 +11937,10 @@
     // =========================================================================
     // VIEW 1: DASHBOARD VIEW
     // =========================================================================
-    function DashboardView({ user, metrics, todayTotals, weightHistory, navigateTo, displayWeight, displayHeight, isMetric }) {
+    function DashboardView({ user, onUpdateUser, metrics, todayTotals, weightHistory, navigateTo, displayWeight, displayHeight, isMetric }) {
       const calPercent = metrics.calGoal.target > 0 ? Math.min(100, Math.round((todayTotals.cal / metrics.calGoal.target) * 100)) : 0;
       const protPercent = metrics.protGoal.grams > 0 ? Math.min(100, Math.round((todayTotals.protein / metrics.protGoal.grams) * 100)) : 0;
+      const hasBodyMetrics = parseFloat(user.currentWeightKg) > 0 && parseFloat(user.heightCm) > 0;
 
       return (
         <div className="space-y-6">
@@ -12056,6 +12061,16 @@
                   >
                     Open Calculator ➔
                   </button>
+                  {onUpdateUser && (
+                    <button
+                      type="button"
+                      onClick={() => onUpdateUser({ currentWeightKg: '', heightCm: '', age: '', waistCm: '', neckCm: '', hipsCm: '' })}
+                      className="px-3 py-2 text-xs font-bold rounded-lg border border-red-300 bg-red-50 hover:bg-red-100 text-red-700 transition-all shadow-sm"
+                      title="Clear saved body weight & height data"
+                    >
+                      Clear Data
+                    </button>
+                  )}
                   {isOver && (
                     <button 
                       onClick={() => navigateTo('diet-planner')}
@@ -12070,7 +12085,8 @@
             );
           })()}
 
-          {/* Key Metric Overview Cards */}
+          {/* Key Metric Overview Cards (Hidden when user has not entered metrics) */}
+          {hasBodyMetrics && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
             <div className="bg-fm-card p-4 rounded-xl border border-fm-border shadow-fm-card">
               <span className="text-[11px] font-bold text-fm-muted block">Current Weight</span>
@@ -12120,6 +12136,7 @@
               <span className="text-[10px] text-fm-muted font-medium">{metrics.fibGoal > 0 ? `Fiber: ${metrics.fibGoal}g/day` : 'Pending weight'}</span>
             </div>
           </div>
+          )}
 
           {/* Today's Intake vs Targets & Quick Logging */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
