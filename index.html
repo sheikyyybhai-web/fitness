@@ -408,8 +408,17 @@
     const Calculations = {
       // 1. BMI with Overweight Analysis & Milestones
       bmi: (wKg, hCm) => {
-        const hM = hCm / 100;
-        const val = Math.round((wKg / (hM * hM)) * 10) / 10;
+        const w = parseFloat(wKg), h = parseFloat(hCm);
+        if (!w || w <= 0 || !h || h <= 0) {
+          return {
+            val: 0, cat: 'Not set', color: 'text-fm-muted', bg: 'bg-fm-surfaceSubtle',
+            minW: 0, maxW: 0, diffFromMaxW: 0, diffFromMinW: 0,
+            isOverweight: false, isUnderweight: false, isNormal: false,
+            overweightKg: 0, underweightKg: 0, weeksToHealthyWeight: 0
+          };
+        }
+        const hM = h / 100;
+        const val = Math.round((w / (hM * hM)) * 10) / 10;
         let cat = 'Normal weight', color = 'text-fm-forest', bg = 'bg-fm-sage';
         if (val < 18.5) { cat = 'Underweight'; color = 'text-fm-amber'; bg = 'bg-amber-100'; }
         else if (val < 25) { cat = 'Normal weight'; color = 'text-fm-forest'; bg = 'bg-fm-sage'; }
@@ -417,8 +426,8 @@
         else { cat = 'Obese'; color = 'text-fm-red'; bg = 'bg-red-100'; }
         const minW = Math.round(18.5 * hM * hM * 10) / 10;
         const maxW = Math.round(24.9 * hM * hM * 10) / 10;
-        const diffFromMaxW = Math.round((wKg - maxW) * 10) / 10;
-        const diffFromMinW = Math.round((minW - wKg) * 10) / 10;
+        const diffFromMaxW = Math.round((w - maxW) * 10) / 10;
+        const diffFromMinW = Math.round((minW - w) * 10) / 10;
         const isOverweight = val >= 25.0;
         const isUnderweight = val < 18.5;
         const isNormal = val >= 18.5 && val < 25.0;
@@ -435,12 +444,15 @@
 
       // 2. BMR (Mifflin-St Jeor)
       bmr: (wKg, hCm, age, sex) => {
-        let b = 10 * wKg + 6.25 * hCm - 5 * age + (sex === 'male' ? 5 : -161);
+        const w = parseFloat(wKg), h = parseFloat(hCm), a = parseFloat(age);
+        if (!w || w <= 0 || !h || h <= 0 || !a || a <= 0) return 0;
+        let b = 10 * w + 6.25 * h - 5 * a + (sex === 'male' ? 5 : -161);
         return Math.round(b);
       },
 
       // 3. TDEE
       tdee: (bmrVal, actLevel) => {
+        if (!bmrVal || bmrVal <= 0) return 0;
         const mults = { sedentary: 1.2, lightly_active: 1.375, moderately_active: 1.55, very_active: 1.725, extremely_active: 1.9 };
         const mult = mults[actLevel] || 1.2;
         return Math.round(bmrVal * mult);
@@ -448,31 +460,37 @@
 
       // 4. LBM (Boer Formula)
       lbm: (wKg, hCm, sex, bfPct) => {
+        const w = parseFloat(wKg), h = parseFloat(hCm);
+        if (!w || w <= 0 || !h || h <= 0) return { lbmKg: 0, pct: 0 };
         if (bfPct && bfPct > 0) {
-          const lbmKg = Math.round(wKg * (1 - bfPct / 100) * 10) / 10;
-          return { lbmKg, pct: Math.round((lbmKg / wKg) * 100) };
+          const lbmKg = Math.round(w * (1 - bfPct / 100) * 10) / 10;
+          return { lbmKg, pct: Math.round((lbmKg / w) * 100) };
         }
-        let l = sex === 'male' ? (0.407 * wKg + 0.267 * hCm - 19.2) : (0.252 * wKg + 0.473 * hCm - 48.3);
+        let l = sex === 'male' ? (0.407 * w + 0.267 * h - 19.2) : (0.252 * w + 0.473 * h - 48.3);
         l = Math.max(10, Math.round(l * 10) / 10);
-        return { lbmKg: l, pct: Math.round((l / wKg) * 100) };
+        return { lbmKg: l, pct: Math.round((l / w) * 100) };
       },
 
       // 5. Fat Mass
       fatMass: (wKg, lbmKg) => {
-        const fm = Math.max(0, Math.round((wKg - lbmKg) * 10) / 10);
-        return { fmKg: fm, pct: Math.round((fm / wKg) * 100) };
+        const w = parseFloat(wKg);
+        if (!w || w <= 0) return { fmKg: 0, pct: 0 };
+        const fm = Math.max(0, Math.round((w - lbmKg) * 10) / 10);
+        return { fmKg: fm, pct: Math.round((fm / w) * 100) };
       },
 
-      // 6. Body Fat (US Navy)
-            // 6. Body Fat (Deurenberg Formula - No tape measurements needed)
+      // 6. Body Fat (Deurenberg Formula - No tape measurements needed)
       bodyFatDeurenberg: (wKg, hCm, age, sex) => {
-        const bmiVal = wKg / ((hCm / 100) * (hCm / 100));
+        const w = parseFloat(wKg), h = parseFloat(hCm), a = parseFloat(age);
+        if (!w || w <= 0 || !h || h <= 0 || !a || a <= 0) return 0;
+        const bmiVal = w / ((h / 100) * (h / 100));
         const sexFactor = sex === 'male' ? 1 : 0;
-        const rawBf = (1.20 * bmiVal) + (0.23 * (age || 25)) - (10.8 * sexFactor) - 5.4;
+        const rawBf = (1.20 * bmiVal) + (0.23 * a) - (10.8 * sexFactor) - 5.4;
         return Math.round(Math.max(4, Math.min(60, rawBf)) * 10) / 10;
       },
 
       bodyFatNavy: (sex, hCm, waistCm, neckCm, hipsCm) => {
+        if (!hCm || hCm <= 0 || !waistCm || waistCm <= 0 || !neckCm || neckCm <= 0) return 0;
         let bf = 15;
         try {
           if (sex === 'male') {
@@ -488,16 +506,19 @@
 
       // 7. Reference Weight Range
       referenceWeight: (hCm, sex) => {
-        const hM = hCm / 100;
+        const h = parseFloat(hCm);
+        if (!h || h <= 0) return { minW: 0, maxW: 0, devine: 0 };
+        const hM = h / 100;
         const minW = Math.round(18.5 * hM * hM * 10) / 10;
         const maxW = Math.round(24.9 * hM * hM * 10) / 10;
-        const inOver60 = Math.max(0, (hCm / 2.54) - 60);
+        const inOver60 = Math.max(0, (h / 2.54) - 60);
         const devine = Math.round((sex === 'male' ? 50 + 2.3 * inOver60 : 45.5 + 2.3 * inOver60) * 10) / 10;
         return { minW, maxW, devine };
       },
 
       // 8. Waist-to-Height Ratio
       whtr: (waistCm, hCm) => {
+        if (!waistCm || waistCm <= 0 || !hCm || hCm <= 0) return { ratio: 0, cat: 'Not set' };
         const ratio = Math.round((waistCm / hCm) * 100) / 100;
         let cat = 'Healthy / Low risk';
         if (ratio < 0.4) cat = 'Take care (slender)';
@@ -509,7 +530,9 @@
 
       // 9. Protein Requirement
       proteinReq: (wKg, gPerKg = 1.6) => {
-        const grams = Math.round(wKg * gPerKg);
+        const w = parseFloat(wKg);
+        if (!w || w <= 0) return { grams: 0, kcal: 0 };
+        const grams = Math.round(w * gPerKg);
         return { grams, kcal: grams * 4 };
       },
 
@@ -518,22 +541,25 @@
         if (dailyCal && dailyCal > 800) {
           return Math.round((dailyCal / 1000) * 14);
         }
+        if (!age || age <= 0) return 0;
         return sex === 'male' ? (age <= 50 ? 38 : 30) : (age <= 50 ? 25 : 21);
       },
 
       // 11. Daily Calorie Goal
       calorieGoal: (tdee, goal, sex) => {
+        const floor = sex === 'male' ? 1500 : 1200;
+        if (!tdee || tdee <= 0) return { target: 0, floor, isSafe: false, adj: 0 };
         let adj = 0;
         if (goal === 'fat_loss') adj = -400;
         else if (goal === 'muscle_gain') adj = 250;
         else if (goal === 'strength') adj = 150;
         const target = Math.round(tdee + adj);
-        const floor = sex === 'male' ? 1500 : 1200;
         return { target, floor, isSafe: target >= floor, adj };
       },
 
       // 12. Macro Planner
       macroPlanner: (cal, pPct = 30, cPct = 40, fPct = 30) => {
+        if (!cal || cal <= 0) return { pG: 0, cG: 0, fG: 0 };
         const tot = pPct + cPct + fPct;
         const pG = Math.round((cal * (pPct / tot)) / 4);
         const cG = Math.round((cal * (cPct / tot)) / 4);
@@ -551,16 +577,16 @@
       email: 'user@fitnessmetric.io',
       role: 'user',
       status: 'active',
-      age: 28,
-      heightCm: 178,
-      currentWeightKg: 74.5,
+      age: '',
+      heightCm: '',
+      currentWeightKg: '',
       sexForFormula: 'male',
       activityLevel: 'moderately_active',
       fitnessGoal: 'muscle_gain',
       unitPreference: 'metric',
-      waistCm: 81,
-      neckCm: 38,
-      hipsCm: 96
+      waistCm: '',
+      neckCm: '',
+      hipsCm: ''
     };
 
     const DEFAULT_ADMIN = {
@@ -569,16 +595,16 @@
       email: 'admin@fitnessmetric.io',
       role: 'admin',
       status: 'active',
-      age: 35,
-      heightCm: 180,
-      currentWeightKg: 78.0,
+      age: '',
+      heightCm: '',
+      currentWeightKg: '',
       sexForFormula: 'male',
       activityLevel: 'very_active',
       fitnessGoal: 'maintenance',
       unitPreference: 'metric',
-      waistCm: 80,
-      neckCm: 39,
-      hipsCm: 98
+      waistCm: '',
+      neckCm: '',
+      hipsCm: ''
     };
 
     // 18 Categories from Master Prompt
@@ -10261,9 +10287,31 @@
       const [currentRoute, setCurrentRoute] = useState('dashboard');
       const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-      // Active User & Role
+      // Active User & Role (Purge legacy seeded weight/height defaults once)
       const [currentUser, setCurrentUser] = useState(() => {
         try {
+          if (localStorage.getItem('fm_clean_defaults_v4') !== 'true') {
+            const legacyRaw = localStorage.getItem('fm_user');
+            if (legacyRaw) {
+              try {
+                const legacyUser = JSON.parse(legacyRaw);
+                if (legacyUser && (legacyUser.currentWeightKg === 74.5 || legacyUser.currentWeightKg === 78.0)) {
+                  localStorage.setItem('fm_user', JSON.stringify({
+                    ...legacyUser,
+                    currentWeightKg: '',
+                    heightCm: legacyUser.heightCm === 178 || legacyUser.heightCm === 180 ? '' : legacyUser.heightCm,
+                    age: legacyUser.age === 28 || legacyUser.age === 35 ? '' : legacyUser.age,
+                    waistCm: '',
+                    neckCm: '',
+                    hipsCm: ''
+                  }));
+                }
+              } catch (e) {}
+            }
+            localStorage.removeItem('fm_user_sessions');
+            localStorage.removeItem('fm_visit_count');
+            localStorage.setItem('fm_clean_defaults_v4', 'true');
+          }
           const saved = localStorage.getItem('fm_user');
           return saved ? JSON.parse(saved) : DEFAULT_USER;
         } catch (err) { return DEFAULT_USER; }
@@ -10405,7 +10453,7 @@
 
       // Platform Visits Analytics Counter
       const [visitCount, setVisitCount] = useState(() => {
-        const v = parseInt(localStorage.getItem('fm_visit_count') || '148', 10);
+        const v = parseInt(localStorage.getItem('fm_visit_count') || '0', 10);
         return v;
       });
       useEffect(() => {
@@ -10422,9 +10470,9 @@
           email: 'admin@fitnessmetric.io',
           role: 'admin',
           goal: 'maintenance',
-          weightKg: 78.0,
-          heightCm: 180,
-          loginTime: new Date(Date.now() - 1000 * 60 * 18).toLocaleString(),
+          weightKg: null,
+          heightCm: null,
+          loginTime: new Date().toLocaleString(),
           device: 'Master Gateway (Windows x64 / Secure Localhost)',
           status: 'Active (Master Clearance)',
           clearance: 'Level 4 - Master Clearance',
@@ -10437,15 +10485,15 @@
           name: 'User',
           email: 'user@fitnessmetric.io',
           role: 'user',
-          goal: 'fat_loss',
-          weightKg: 74.5,
-          heightCm: 178,
-          loginTime: new Date(Date.now() - 1000 * 60 * 45).toLocaleString(),
-          device: 'Desktop Browser (Chrome / Windows)',
+          goal: 'muscle_gain',
+          weightKg: null,
+          heightCm: null,
+          loginTime: new Date().toLocaleString(),
+          device: 'Desktop Browser',
           status: 'Active',
           clearance: 'Level 1 - Member',
           token: 'FM-USR-TOK-4412',
-          securityIp: '192.168.1.104 (Member Client)'
+          securityIp: 'Local Client'
         };
 
         try {
@@ -10638,8 +10686,8 @@
             email: 'admin@fitnessmetric.io',
             role: 'admin',
             goal: 'maintenance',
-            weightKg: 78.0,
-            heightCm: 180,
+            weightKg: null,
+            heightCm: null,
             loginTime: new Date().toLocaleString(),
             device: navigator.userAgent.includes('Mobile') ? 'Mobile Terminal (Master Gateway)' : 'Secure Terminal (Master Gateway / Windows x64)',
             status: 'Active (Master Clearance)',
@@ -10665,8 +10713,14 @@
 
       // Unit conversions
       const isMetric = unitSystem === 'metric';
-      const displayWeight = (kg) => isMetric ? `${kg} kg` : `${Math.round(kg * 2.20462 * 10) / 10} lb`;
-      const displayHeight = (cm) => isMetric ? `${cm} cm` : `${Math.floor(cm / 2.54 / 12)}' ${Math.round((cm / 2.54) % 12)}"`;
+      const displayWeight = (kg) => {
+        if (kg === null || kg === undefined || kg === '' || isNaN(kg) || Number(kg) <= 0) return 'Not set';
+        return isMetric ? `${kg} kg` : `${Math.round(kg * 2.20462 * 10) / 10} lb`;
+      };
+      const displayHeight = (cm) => {
+        if (cm === null || cm === undefined || cm === '' || isNaN(cm) || Number(cm) <= 0) return 'Not set';
+        return isMetric ? `${cm} cm` : `${Math.floor(cm / 2.54 / 12)}' ${Math.round((cm / 2.54) % 12)}"`;
+      };
 
       // Computed Core Metrics for Active User
       const metrics = useMemo(() => {
@@ -11211,6 +11265,7 @@
               {currentRoute === 'calculators' && (
                 <CalculatorsView 
                   user={currentUser} 
+                  onUpdateUser={(updated) => setCurrentUser(prev => ({ ...prev, ...updated }))}
                   onSaveResult={(calcType, inputs, results) => {
                     const entry = { id: `calc-${Date.now()}`, type: calcType, inputs, results, date: new Date().toISOString() };
                     setCalcHistory(prev => [entry, ...prev]);
@@ -11462,8 +11517,8 @@
                       email: 'admin@fitnessmetric.io',
                       role: 'admin',
                       goal: 'maintenance',
-                      weightKg: 78.0,
-                      heightCm: 180,
+                      weightKg: null,
+                      heightCm: null,
                       loginTime: new Date().toLocaleString(),
                       device: 'Master Gateway (Windows x64 / Secure Localhost)',
                       status: 'Active (Master Clearance)',
@@ -11879,8 +11934,8 @@
     // VIEW 1: DASHBOARD VIEW
     // =========================================================================
     function DashboardView({ user, metrics, todayTotals, weightHistory, navigateTo, displayWeight, displayHeight, isMetric }) {
-      const calPercent = Math.min(100, Math.round((todayTotals.cal / (metrics.calGoal.target || 2000)) * 100));
-      const protPercent = Math.min(100, Math.round((todayTotals.protein / (metrics.protGoal.grams || 130)) * 100));
+      const calPercent = metrics.calGoal.target > 0 ? Math.min(100, Math.round((todayTotals.cal / metrics.calGoal.target) * 100)) : 0;
+      const protPercent = metrics.protGoal.grams > 0 ? Math.min(100, Math.round((todayTotals.protein / metrics.protGoal.grams) * 100)) : 0;
 
       return (
         <div className="space-y-6">
@@ -11918,11 +11973,35 @@
             </div>
           </div>
 
-          {/* HIGH-VISIBILITY HOW MUCH KG OVERWEIGHT BANNER */}
+          {/* HIGH-VISIBILITY BODY STATUS OR QUICK SETUP BANNER */}
           {(() => {
             const curW = parseFloat(user.currentWeightKg);
-            if (!curW || curW <= 0) return null;
-            const hM = (user.heightCm || 178) / 100;
+            const curH = parseFloat(user.heightCm);
+            if (!curW || curW <= 0 || !curH || curH <= 0) {
+              return (
+                <div className="p-4 sm:p-5 rounded-2xl border border-fm-border bg-fm-card shadow-fm-card flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3.5">
+                    <span className="text-3xl mt-0.5">⚖️</span>
+                    <div>
+                      <span className="text-[11px] font-black uppercase tracking-wider text-fm-forest">No Default Data Loaded</span>
+                      <h3 className="text-base sm:text-lg font-black text-fm-text">Enter Your Weight &amp; Height to Begin</h3>
+                      <p className="text-xs text-fm-muted mt-0.5">
+                        Your dashboard starts clean with no pre-filled weight. Enter your measurements in Calculators or Progress to compute BMI, BMR, TDEE, and daily food intake targets.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 self-end md:self-auto w-full md:w-auto">
+                    <button
+                      onClick={() => navigateTo('calculators')}
+                      className="flex-1 md:flex-none px-4 py-2 text-xs font-extrabold rounded-lg bg-red-600 hover:bg-red-700 text-white transition-all shadow-sm"
+                    >
+                      Enter Body Metrics ➔
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+            const hM = curH / 100;
             const minHealthy = Math.round(18.5 * hM * hM * 10) / 10;
             const maxHealthy = Math.round(24.9 * hM * hM * 10) / 10;
             const isOver = curW > maxHealthy;
@@ -12001,8 +12080,10 @@
 
             <div className="bg-fm-card p-4 rounded-xl border border-fm-border shadow-fm-card cursor-pointer hover:border-red-400 transition-all" onClick={() => navigateTo('calculators')}>
               <span className="text-[11px] font-bold text-fm-muted block">Body Mass Index</span>
-              <span className="text-xl font-extrabold text-fm-text mt-1 block">{metrics.bmi.val}</span>
-              {metrics.bmi.isOverweight ? (
+              <span className="text-xl font-extrabold text-fm-text mt-1 block">{metrics.bmi.val > 0 ? metrics.bmi.val : '—'}</span>
+              {metrics.bmi.val <= 0 ? (
+                <span className="text-[10px] font-semibold text-fm-muted">Enter weight &amp; height</span>
+              ) : metrics.bmi.isOverweight ? (
                 <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
                   +{metrics.bmi.overweightKg} kg Overweight
                 </span>
@@ -12017,26 +12098,26 @@
 
             <div className="bg-fm-card p-4 rounded-xl border border-fm-border shadow-fm-card">
               <span className="text-[11px] font-bold text-fm-muted block">Estimated Body Fat</span>
-              <span className="text-xl font-extrabold text-fm-text mt-1 block">{metrics.bfPct}%</span>
+              <span className="text-xl font-extrabold text-fm-text mt-1 block">{metrics.bfPct > 0 ? `${metrics.bfPct}%` : '—'}</span>
               <span className="text-[10px] text-red-600 font-bold">Deurenberg (No Tape)</span>
             </div>
 
             <div className="bg-fm-card p-4 rounded-xl border border-fm-border shadow-fm-card">
               <span className="text-[11px] font-bold text-fm-muted block">Lean Body Mass</span>
-              <span className="text-xl font-extrabold text-fm-forest mt-1 block">{displayWeight(metrics.lbm.lbmKg)}</span>
-              <span className="text-[10px] text-fm-muted font-medium">{metrics.lbm.pct}% of body mass</span>
+              <span className="text-xl font-extrabold text-fm-forest mt-1 block">{metrics.lbm.lbmKg > 0 ? displayWeight(metrics.lbm.lbmKg) : '—'}</span>
+              <span className="text-[10px] text-fm-muted font-medium">{metrics.lbm.pct > 0 ? `${metrics.lbm.pct}% of body mass` : 'Pending biometrics'}</span>
             </div>
 
             <div className="bg-fm-card p-4 rounded-xl border border-fm-border shadow-fm-card">
               <span className="text-[11px] font-bold text-fm-muted block">Daily Calorie Target</span>
-              <span className="text-xl font-extrabold text-fm-text mt-1 block">{metrics.calGoal.target} <span className="text-xs font-normal">kcal</span></span>
-              <span className="text-[10px] text-fm-muted font-medium">TDEE: {metrics.tdee} kcal</span>
+              <span className="text-xl font-extrabold text-fm-text mt-1 block">{metrics.calGoal.target > 0 ? <>{metrics.calGoal.target} <span className="text-xs font-normal">kcal</span></> : '—'}</span>
+              <span className="text-[10px] text-fm-muted font-medium">{metrics.tdee > 0 ? `TDEE: ${metrics.tdee} kcal` : 'Enter biometrics'}</span>
             </div>
 
             <div className="bg-fm-card p-4 rounded-xl border border-fm-border shadow-fm-card">
               <span className="text-[11px] font-bold text-fm-muted block">Protein Target</span>
-              <span className="text-xl font-extrabold text-fm-forestDark mt-1 block">{metrics.protGoal.grams} <span className="text-xs font-normal">g</span></span>
-              <span className="text-[10px] text-fm-muted font-medium">Fiber: {metrics.fibGoal}g/day</span>
+              <span className="text-xl font-extrabold text-fm-forestDark mt-1 block">{metrics.protGoal.grams > 0 ? <>{metrics.protGoal.grams} <span className="text-xs font-normal">g</span></> : '—'}</span>
+              <span className="text-[10px] text-fm-muted font-medium">{metrics.fibGoal > 0 ? `Fiber: ${metrics.fibGoal}g/day` : 'Pending weight'}</span>
             </div>
           </div>
 
@@ -12061,7 +12142,11 @@
               <div>
                 <div className="flex justify-between text-xs font-bold mb-1.5">
                   <span className="text-fm-text">Energy Consumption</span>
-                  <span className="text-fm-muted">{todayTotals.cal} / {metrics.calGoal.target} kcal ({calPercent}%)</span>
+                  <span className="text-fm-muted">
+                    {metrics.calGoal.target > 0
+                      ? `${todayTotals.cal} / ${metrics.calGoal.target} kcal (${calPercent}%)`
+                      : `${todayTotals.cal} kcal (Set biometrics for target)`}
+                  </span>
                 </div>
                 <div className="w-full bg-fm-surfaceSubtle h-3 rounded-full overflow-hidden border border-fm-border">
                   <div 
@@ -12070,7 +12155,11 @@
                   ></div>
                 </div>
                 <span className="text-[11px] text-fm-muted mt-1 block">
-                  Remaining: <strong className="text-fm-text">{Math.max(0, metrics.calGoal.target - todayTotals.cal)} kcal</strong>
+                  {metrics.calGoal.target > 0 ? (
+                    <>Remaining: <strong className="text-fm-text">{Math.max(0, metrics.calGoal.target - todayTotals.cal)} kcal</strong></>
+                  ) : (
+                    <>Target pending weight, height &amp; age</>
+                  )}
                 </span>
               </div>
 
@@ -12078,7 +12167,11 @@
               <div>
                 <div className="flex justify-between text-xs font-bold mb-1.5">
                   <span className="text-fm-text">Protein Target</span>
-                  <span className="text-fm-forestDark font-bold">{todayTotals.protein} / {metrics.protGoal.grams} g ({protPercent}%)</span>
+                  <span className="text-fm-forestDark font-bold">
+                    {metrics.protGoal.grams > 0
+                      ? `${todayTotals.protein} / ${metrics.protGoal.grams} g (${protPercent}%)`
+                      : `${todayTotals.protein} g`}
+                  </span>
                 </div>
                 <div className="w-full bg-fm-surfaceSubtle h-2.5 rounded-full overflow-hidden border border-fm-border">
                   <div 
@@ -12132,7 +12225,9 @@
               <div className="p-3 rounded-xl bg-fm-sage/50 border border-fm-forest/20 text-xs">
                 <span className="font-bold text-fm-forestDark block mb-0.5">Reference Healthy Weight</span>
                 <p className="text-fm-text text-[11px]">
-                  Based on BMI 18.5–24.9: <strong>{displayWeight(metrics.refW.minW)} – {displayWeight(metrics.refW.maxW)}</strong>
+                  {metrics.refW.maxW > 0
+                    ? <>Based on BMI 18.5–24.9: <strong>{displayWeight(metrics.refW.minW)} – {displayWeight(metrics.refW.maxW)}</strong></>
+                    : <>Enter your height in Calculators to determine your healthy weight range.</>}
                 </p>
               </div>
             </div>
@@ -12144,21 +12239,32 @@
     // =========================================================================
     // VIEW 2: BODY COMPOSITION CALCULATORS (12 Comprehensive Tools)
     // =========================================================================
-    function CalculatorsView({ user, onSaveResult, history, navigateTo, displayWeight, displayHeight, isMetric }) {
+    function CalculatorsView({ user, onUpdateUser, onSaveResult, history, navigateTo, displayWeight, displayHeight, isMetric }) {
       const [activeTab, setActiveTab] = useState('nutrition_auto');
       const [dietPref, setDietPref] = useState('all'); // 'all' | 'veg' | 'vegan'
 
-      // Shared Inputs
-      const [weight, setWeight] = useState(user.currentWeightKg);
-      const [height, setHeight] = useState(user.heightCm);
-      const [age, setAge] = useState(user.age);
-      const [sex, setSex] = useState(user.sexForFormula);
+      // Shared Inputs (Clean empty initial state when no profile weight is saved)
+      const [weight, setWeight] = useState(user.currentWeightKg || '');
+      const [height, setHeight] = useState(user.heightCm || '');
+      const [age, setAge] = useState(user.age || '');
+      const [sex, setSex] = useState(user.sexForFormula || 'male');
       const [activity, setActivity] = useState(user.activityLevel || 'moderately_active');
       const [protFactor, setProtFactor] = useState(1.8);
       const [saveNotice, setSaveNotice] = useState(false);
 
+      const wNum = parseFloat(weight) || 0;
+      const hNum = parseFloat(height) || 0;
+      const aNum = parseFloat(age) || 0;
+
       const handleSave = (type, inputs, results) => {
         onSaveResult(type, inputs, results);
+        if (onUpdateUser) {
+          const updates = { sexForFormula: sex, activityLevel: activity };
+          if (wNum > 0) updates.currentWeightKg = wNum;
+          if (hNum > 0) updates.heightCm = hNum;
+          if (aNum > 0) updates.age = aNum;
+          onUpdateUser(updates);
+        }
         setSaveNotice(true);
         setTimeout(() => setSaveNotice(false), 2500);
       };
@@ -12237,17 +12343,18 @@
                     step="1"
                     min="100"
                     max="250"
-                    value={height} 
-                    onChange={e => setHeight(parseFloat(e.target.value) || 0)} 
+                    value={height === 0 ? '' : height} 
+                    onChange={e => setHeight(e.target.value === '' ? '' : (parseFloat(e.target.value) || 0))} 
+                    placeholder="Enter height (cm)"
                     className="w-full px-3 py-2 text-sm font-bold rounded-lg border border-fm-border bg-fm-surfaceSubtle text-fm-text"
                   />
                 </div>
               </div>
 
-              {/* Clean Compact Weight Status Indicator */}
+              {/* Clean Compact Weight Status Indicator (Only renders when both weight and height entered) */}
               {(() => {
-                const hM = (height || 178) / 100;
-                const curW = parseFloat(weight);
+                const hM = hNum / 100;
+                const curW = wNum;
                 if (!hM || hM <= 0 || !curW || curW <= 0) return null;
                 const minHealthyKg = Math.round(18.5 * hM * hM * 10) / 10;
                 const maxHealthyKg = Math.round(24.9 * hM * hM * 10) / 10;
@@ -12280,8 +12387,11 @@
                   <label className="text-xs font-semibold text-fm-muted block mb-1">Age (Years)</label>
                   <input 
                     type="number" 
-                    value={age} 
-                    onChange={e => setAge(parseInt(e.target.value) || 0)} 
+                    min="10"
+                    max="110"
+                    value={age === 0 ? '' : age} 
+                    onChange={e => setAge(e.target.value === '' ? '' : (parseInt(e.target.value, 10) || 0))} 
+                    placeholder="Enter age"
                     className="w-full px-3 py-2 text-sm font-bold rounded-lg border border-fm-border bg-fm-surfaceSubtle text-fm-text"
                   />
                 </div>
@@ -12344,7 +12454,7 @@
                   className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2"
                 >
                   <span>🥗</span>
-                  <span>Estimate Daily Food Intake ({weight} kg)</span>
+                  <span>{wNum > 0 ? `Estimate Daily Food Intake (${wNum} kg)` : 'Enter Weight to Estimate Daily Food Intake'}</span>
                   <span>➔</span>
                 </button>
               </div>
@@ -12356,6 +12466,17 @@
               <div>
                 {/* 12 SCIENTIFICALLY DOCUMENTED FORMULAS: MASTER CLINICAL BOARD */}
                 {activeTab === 'all_12' && (() => {
+                  if (wNum <= 0 || hNum <= 0 || aNum <= 0) {
+                    return (
+                      <div className="p-8 rounded-2xl bg-[var(--bg-elevated)] border border-dashed border-fm-border text-center space-y-2 animate-fade-in">
+                        <span className="text-3xl block">📊</span>
+                        <h3 className="text-base font-extrabold text-fm-text">Enter Body Weight, Height &amp; Age to Calculate All 12 Formulas</h3>
+                        <p className="text-xs text-fm-muted max-w-md mx-auto">
+                          No default weight or biometric figures are pre-filled. Enter your Weight (kg), Height (cm), and Age in the Inputs panel on the left to view live scientific calculations.
+                        </p>
+                      </div>
+                    );
+                  }
                   const curBmi = Calculations.bmi(weight, height);
                   const curBmr = Calculations.bmr(weight, height, age, sex);
                   const curTdee = Calculations.tdee(curBmr, activity);
@@ -12590,13 +12711,25 @@
 
                 {/* DAILY FOOD INTAKE ESTIMATE CALCULATOR BASED ON BODY WEIGHT */}
                 {activeTab === 'nutrition_auto' && (() => {
-                  const curW = parseFloat(weight) || 70;
-                  const curBmr = Calculations.bmr(curW, height || 178, age || 28, sex || 'male');
-                  const curTdee = Calculations.tdee(curBmr, activity || 'moderately_active');
+                  const curW = wNum;
+                  if (!curW || curW <= 0) {
+                    return (
+                      <div className="p-8 rounded-2xl bg-[var(--bg-elevated)] border border-dashed border-fm-border text-center space-y-2.5 animate-fade-in">
+                        <span className="text-4xl block">🥗</span>
+                        <h3 className="text-base font-extrabold text-fm-text">Enter Your Body Weight to Estimate Daily Food Intake</h3>
+                        <p className="text-xs text-fm-muted max-w-md mx-auto">
+                          Type your body weight in kg on the left (e.g. 65, 75, 85) to calculate your exact daily protein, fiber, carbs, fats, hydration, and specific food portions.
+                        </p>
+                      </div>
+                    );
+                  }
+                  const hasFullBio = hNum > 0 && aNum > 0;
+                  const curBmr = hasFullBio ? Calculations.bmr(curW, hNum, aNum, sex || 'male') : 0;
+                  const curTdee = hasFullBio ? Calculations.tdee(curBmr, activity || 'moderately_active') : Math.round(curW * 31);
                   const curGoal = Calculations.calorieGoal(curTdee, user.fitnessGoal || 'fat_loss', sex || 'male');
                   const targetCal = curGoal.target;
                   const pG = Math.round(curW * protFactor);
-                  const fiberG = Calculations.fiberReq(age || 28, sex || 'male', curTdee);
+                  const fiberG = Math.round((curTdee / 1000) * 14);
                   const fatG = Math.round(curW * 0.9);
                   const carbG = Math.max(50, Math.round((targetCal - (pG * 4 + fatG * 9)) / 4));
                   const waterL = (curW * 0.035).toFixed(1);
@@ -12932,6 +13065,9 @@
                 })()}
 
                 {activeTab === 'bmi' && (() => {
+                  if (wNum <= 0 || hNum <= 0) {
+                    return <div className="p-6 rounded-xl bg-[var(--bg-elevated)] border border-dashed border-fm-border text-center text-xs text-fm-muted">Enter your Body Weight (kg) and Height (cm) on the left to calculate Tool 1: BMI.</div>;
+                  }
                   const res = Calculations.bmi(weight, height);
                   const bmiClamped = Math.min(40, Math.max(15, res.val));
                   const needlePct = Math.round(((bmiClamped - 15) / (40 - 15)) * 100);
@@ -13072,6 +13208,9 @@
                 })()}
 
                 {activeTab === 'bmr' && (() => {
+                  if (wNum <= 0 || hNum <= 0 || aNum <= 0) {
+                    return <div className="p-6 rounded-xl bg-[var(--bg-elevated)] border border-dashed border-fm-border text-center text-xs text-fm-muted">Enter Weight, Height, and Age on the left to calculate Tool 2: BMR.</div>;
+                  }
                   const bmr = Calculations.bmr(weight, height, age, sex);
                   return (
                     <div>
@@ -13088,6 +13227,9 @@
                 })()}
 
                 {activeTab === 'tdee' && (() => {
+                  if (wNum <= 0 || hNum <= 0 || aNum <= 0) {
+                    return <div className="p-6 rounded-xl bg-[var(--bg-elevated)] border border-dashed border-fm-border text-center text-xs text-fm-muted">Enter Weight, Height, and Age on the left to calculate Tool 3: TDEE.</div>;
+                  }
                   const bmr = Calculations.bmr(weight, height, age, sex);
                   const tdee = Calculations.tdee(bmr, activity);
                   return (
@@ -13105,6 +13247,9 @@
                 })()}
 
                 {activeTab === 'lbm' && (() => {
+                  if (wNum <= 0 || hNum <= 0) {
+                    return <div className="p-6 rounded-xl bg-[var(--bg-elevated)] border border-dashed border-fm-border text-center text-xs text-fm-muted">Enter Weight and Height on the left to calculate Tool 4: Lean Body Mass.</div>;
+                  }
                   const lbm = Calculations.lbm(weight, height, sex);
                   return (
                     <div>
@@ -13121,6 +13266,9 @@
                 })()}
 
                 {activeTab === 'fatmass' && (() => {
+                  if (wNum <= 0 || hNum <= 0) {
+                    return <div className="p-6 rounded-xl bg-[var(--bg-elevated)] border border-dashed border-fm-border text-center text-xs text-fm-muted">Enter Weight and Height on the left to calculate Tool 5: Fat Mass.</div>;
+                  }
                   const lbm = Calculations.lbm(weight, height, sex);
                   const fm = Calculations.fatMass(weight, lbm.lbmKg);
                   return (
@@ -13138,6 +13286,9 @@
                 })()}
 
                 {activeTab === 'bodyfat' && (() => {
+                  if (wNum <= 0 || hNum <= 0 || aNum <= 0) {
+                    return <div className="p-6 rounded-xl bg-[var(--bg-elevated)] border border-dashed border-fm-border text-center text-xs text-fm-muted">Enter Weight, Height, and Age on the left to calculate Tool 6: Body-Fat %.</div>;
+                  }
                   const bf = Calculations.bodyFatDeurenberg(weight, height, age, sex);
                   return (
                     <div>
@@ -13153,7 +13304,10 @@
                   );
                 })()}
 
-                                {activeTab === 'refweight' && (() => {
+                {activeTab === 'refweight' && (() => {
+                  if (hNum <= 0 || wNum <= 0) {
+                    return <div className="p-6 rounded-xl bg-[var(--bg-elevated)] border border-dashed border-fm-border text-center text-xs text-fm-muted">Enter Weight and Height on the left to calculate Tool 7: Reference Weight.</div>;
+                  }
                   const ref = Calculations.referenceWeight(height, sex);
                   const isOver = weight > ref.maxW;
                   const isUnder = weight < ref.minW;
@@ -13218,6 +13372,9 @@
                 })()}
 
                 {activeTab === 'whtr' && (() => {
+                  if (hNum <= 0) {
+                    return <div className="p-6 rounded-xl bg-[var(--bg-elevated)] border border-dashed border-fm-border text-center text-xs text-fm-muted">Enter your Height (cm) on the left to calculate Tool 8: Waist-to-Height Ratio.</div>;
+                  }
                   const maxHealthyWaist = Math.round(height * 0.5);
                   return (
                     <div>
@@ -13234,6 +13391,9 @@
                 })()}
 
                 {activeTab === 'protein' && (() => {
+                  if (wNum <= 0) {
+                    return <div className="p-6 rounded-xl bg-[var(--bg-elevated)] border border-dashed border-fm-border text-center text-xs text-fm-muted">Enter your Body Weight (kg) on the left to calculate Tool 9: Daily Protein Requirement.</div>;
+                  }
                   const p = Calculations.proteinReq(weight, protFactor);
                   const meals3 = Math.round((p.grams / 3) * 10) / 10;
                   const meals4 = Math.round((p.grams / 4) * 10) / 10;
@@ -13362,6 +13522,9 @@
                 })()}
 
                 {activeTab === 'fiber' && (() => {
+                  if (wNum <= 0 || hNum <= 0 || aNum <= 0) {
+                    return <div className="p-6 rounded-xl bg-[var(--bg-elevated)] border border-dashed border-fm-border text-center text-xs text-fm-muted">Enter Weight, Height, and Age on the left to calculate Tool 10: Daily Fiber Requirement.</div>;
+                  }
                   const curBmr = Calculations.bmr(weight, height, age, sex);
                   const curTdee = Calculations.tdee(curBmr, activity);
                   const fib = Calculations.fiberReq(age, sex, curTdee);
@@ -13399,6 +13562,9 @@
                 })()}
 
                 {activeTab === 'calories' && (() => {
+                  if (wNum <= 0 || hNum <= 0 || aNum <= 0) {
+                    return <div className="p-6 rounded-xl bg-[var(--bg-elevated)] border border-dashed border-fm-border text-center text-xs text-fm-muted">Enter Weight, Height, and Age on the left to calculate Tool 11: Daily Calorie Goal.</div>;
+                  }
                   const bmr = Calculations.bmr(weight, height, age, sex);
                   const tdee = Calculations.tdee(bmr, activity);
                   const goal = Calculations.calorieGoal(tdee, 'fat_loss', sex);
@@ -13417,7 +13583,13 @@
                 })()}
 
                 {activeTab === 'macros' && (() => {
-                  const m = Calculations.macroPlanner(2000, 30, 40, 30);
+                  if (wNum <= 0 || hNum <= 0 || aNum <= 0) {
+                    return <div className="p-6 rounded-xl bg-[var(--bg-elevated)] border border-dashed border-fm-border text-center text-xs text-fm-muted">Enter Weight, Height, and Age on the left to calculate Tool 12: Macronutrient Planner.</div>;
+                  }
+                  const bmr = Calculations.bmr(weight, height, age, sex);
+                  const tdee = Calculations.tdee(bmr, activity);
+                  const goal = Calculations.calorieGoal(tdee, user.fitnessGoal || 'fat_loss', sex);
+                  const m = Calculations.macroPlanner(goal.target, 30, 40, 30);
                   return (
                     <div>
                       <span className="text-xs font-bold text-fm-forest uppercase tracking-wider">Tool 12: Macronutrient Planner</span>
@@ -13436,7 +13608,7 @@
                         </div>
                       </div>
                       <p className="text-xs text-fm-muted">
-                        Balanced sports nutrition baseline calculated on a 2,000 kcal intake target.
+                        Personalized macro distribution calculated from your {goal.target} kcal daily energy target.
                       </p>
                     </div>
                   );
@@ -13850,9 +14022,12 @@
         if (onUpdateLog) onUpdateLog(updated);
       };
 
-      const protPercent = Math.min(100, Math.round((todayTotals.protein / (protGoal?.grams || 120)) * 100));
-      const calPercent = Math.min(100, Math.round((todayTotals.cal / (calGoal?.target || 2000)) * 100));
-      const fibPercent = Math.min(100, Math.round((todayTotals.fiber / (fibGoal?.grams || 30)) * 100));
+      const targetCalVal = calGoal?.target || 0;
+      const targetProtVal = protGoal?.grams || 0;
+      const targetFibVal = typeof fibGoal === 'number' ? fibGoal : (fibGoal?.grams || 0);
+      const protPercent = targetProtVal > 0 ? Math.min(100, Math.round((todayTotals.protein / targetProtVal) * 100)) : 0;
+      const calPercent = targetCalVal > 0 ? Math.min(100, Math.round((todayTotals.cal / targetCalVal) * 100)) : 0;
+      const fibPercent = targetFibVal > 0 ? Math.min(100, Math.round((todayTotals.fiber / targetFibVal) * 100)) : 0;
 
       return (
         <div className="space-y-6">
@@ -14129,7 +14304,9 @@
                 <span className="text-[11px] font-bold uppercase tracking-wider text-red-100">Today's Caloric & Macronutrient Balance</span>
                 <div className="flex items-baseline gap-2 mt-0.5">
                   <span className="text-3xl font-extrabold tracking-tight">{todayTotals.cal}</span>
-                  <span className="text-sm font-semibold text-red-100">/ {calGoal?.target || 2000} kcal target ({calPercent}%)</span>
+                  <span className="text-sm font-semibold text-red-100">
+                    {targetCalVal > 0 ? `/ ${targetCalVal} kcal target (${calPercent}%)` : 'kcal logged (set weight for target)'}
+                  </span>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -14137,7 +14314,7 @@
                   {todayTotals.logs.length} Items Logged
                 </span>
                 <span className="px-3 py-1 rounded-full bg-white text-red-700 text-xs font-extrabold shadow-sm">
-                  {protPercent}% Protein Met
+                  {targetProtVal > 0 ? `${protPercent}% Protein Met` : `${todayTotals.protein}g Protein`}
                 </span>
               </div>
             </div>
@@ -14145,8 +14322,8 @@
             {/* Protein Progress Bar */}
             <div>
               <div className="flex justify-between text-xs font-bold mb-1.5 text-red-50">
-                <span>Daily Protein Intake: {todayTotals.protein}g / {protGoal?.grams || 120}g</span>
-                <span>{protPercent}% of target</span>
+                <span>Daily Protein Intake: {todayTotals.protein}g {targetProtVal > 0 ? `/ ${targetProtVal}g` : ''}</span>
+                <span>{targetProtVal > 0 ? `${protPercent}% of target` : 'Enter weight in Calculators for target'}</span>
               </div>
               <div className="w-full bg-red-950/50 rounded-full h-3.5 overflow-hidden p-0.5 border border-red-400/30">
                 <div
@@ -14161,7 +14338,7 @@
               <div className="p-2.5 rounded-xl bg-red-800/60 border border-red-400/20">
                 <span className="text-[11px] font-bold text-red-200 block uppercase">Protein</span>
                 <span className="text-xl font-black">{todayTotals.protein} g</span>
-                <span className="text-[10px] text-red-200/80 block mt-0.5">{protGoal?.grams || 120}g Target</span>
+                <span className="text-[10px] text-red-200/80 block mt-0.5">{targetProtVal > 0 ? `${targetProtVal}g Target` : 'Target not set'}</span>
               </div>
               <div className="p-2.5 rounded-xl bg-red-800/60 border border-red-400/20">
                 <span className="text-[11px] font-bold text-red-200 block uppercase">Carbohydrates</span>
@@ -14176,7 +14353,7 @@
               <div className="p-2.5 rounded-xl bg-red-800/60 border border-red-400/20">
                 <span className="text-[11px] font-bold text-red-200 block uppercase">Dietary Fiber</span>
                 <span className="text-xl font-black">{todayTotals.fiber} g</span>
-                <span className="text-[10px] text-red-200/80 block mt-0.5">{fibPercent}% of {fibGoal?.grams || 30}g</span>
+                <span className="text-[10px] text-red-200/80 block mt-0.5">{targetFibVal > 0 ? `${fibPercent}% of ${targetFibVal}g` : 'Target not set'}</span>
               </div>
             </div>
           </div>
@@ -15354,7 +15531,7 @@
 
       const latestWeight = weightHistory.length > 0 
         ? weightHistory[weightHistory.length - 1].weight 
-        : (user?.currentWeightKg || 74.5);
+        : (user?.currentWeightKg || '');
 
       return (
         <div className="space-y-6">
@@ -15383,7 +15560,7 @@
                 <input 
                   type="number" 
                   step="0.1" 
-                  placeholder={latestWeight ? `e.g. ${latestWeight}` : 'e.g. 74.5'}
+                  placeholder={latestWeight ? `e.g. ${latestWeight}` : 'Enter weight (kg)'}
                   value={newWeight} 
                   onChange={e => setNewWeight(e.target.value)} 
                   className="w-full px-3 py-2 text-sm font-bold rounded-lg border border-fm-border bg-fm-surfaceSubtle text-fm-text"
@@ -15502,7 +15679,7 @@
       exercises, 
       auditLogs, 
       userSessions = [], 
-      visitCount = 148, 
+      visitCount = 1, 
       calcHistory = [], 
       foodLogs = [], 
       weightHistory = [], 
@@ -15990,7 +16167,7 @@
                               )}
                             </td>
                             <td className="p-3 text-[11px]">
-                              <span className="font-bold text-fm-text">{sess.weightKg ? `${sess.weightKg} kg` : '74.5 kg'}</span>
+                              <span className="font-bold text-fm-text">{sess.weightKg ? `${sess.weightKg} kg` : 'Not set'}</span>
                               <span className="text-fm-muted ml-1">• {sess.goal || 'fat_loss'}</span>
                               {sess.role === 'admin' ? (
                                 <span className="block text-[10px] text-red-400 font-semibold">Root Clearance Scope</span>
@@ -16342,8 +16519,8 @@
     // Multimodal Vision Plate Scanner, Dynamic Sports Coach & Evidence Engine
     // =========================================================================
     function AIDietPlannerView({ user, onUpdateUser, metrics, foods = [], exercises = [], onAddBatchLogs, navigateTo, displayWeight, isMetric }) {
-      const userWeight = user.currentWeightKg || 74.5;
-      const userTdee = metrics.tdee || 2400;
+      const userWeight = parseFloat(user.currentWeightKg) || null;
+      const userTdee = metrics.tdee || 0;
       const isOverweight = metrics.bmi?.isOverweight;
       const overweightKg = metrics.bmi?.overweightKg || 0;
 
@@ -16420,23 +16597,26 @@
       // Smart initial meal plan generator scaled to any weight
       const createDietPlanData = (goal = "fat_loss", diet = "high_protein", customCal = null, customProt = null, variation = 0, planWeight = null) => {
         const effWeight = planWeight || userWeight;
-        const effHeightCm = user.heightCm || 178;
-        const effHeightM = effHeightCm / 100;
-        const effAge = user.age || 28;
+        if (!effWeight) return null;
+        const effHeightCm = parseFloat(user.heightCm) || null;
+        const effHeightM = effHeightCm ? effHeightCm / 100 : null;
+        const effAge = parseFloat(user.age) || null;
         const effSex = user.sexForFormula || user.gender || "male";
 
-        // Mifflin-St Jeor BMR
-        const effBmr = Math.round((10 * effWeight) + (6.25 * effHeightCm) - (5 * effAge) + (effSex === "female" ? -161 : 5));
+        // Mifflin-St Jeor BMR if height & age known, otherwise weight-based clinical energy estimate
+        const effBmr = (effHeightCm && effAge)
+          ? Math.round((10 * effWeight) + (6.25 * effHeightCm) - (5 * effAge) + (effSex === "female" ? -161 : 5))
+          : Math.round(effWeight * 22);
         // Moderate activity TDEE
         const effTdee = Math.round(effBmr * 1.45);
 
-        // Biometric analysis
-        const effBmi = Math.round((effWeight / (effHeightM * effHeightM)) * 10) / 10;
-        const effHealthyCeiling = Math.round(24.9 * (effHeightM * effHeightM) * 10) / 10;
-        const effHealthyFloor = Math.round(18.5 * (effHeightM * effHeightM) * 10) / 10;
-        const effIsOverweight = effBmi > 24.9;
-        const effIsUnderweight = effBmi < 18.5;
-        const effOverweightKg = effIsOverweight ? Math.round((effWeight - effHealthyCeiling) * 10) / 10 : 0;
+        // Biometric analysis (only computed when height is known)
+        const effBmi = effHeightM ? Math.round((effWeight / (effHeightM * effHeightM)) * 10) / 10 : null;
+        const effHealthyCeiling = effHeightM ? Math.round(24.9 * (effHeightM * effHeightM) * 10) / 10 : null;
+        const effHealthyFloor = effHeightM ? Math.round(18.5 * (effHeightM * effHeightM) * 10) / 10 : null;
+        const effIsOverweight = effBmi ? effBmi > 24.9 : false;
+        const effIsUnderweight = effBmi ? effBmi < 18.5 : false;
+        const effOverweightKg = (effIsOverweight && effHealthyCeiling) ? Math.round((effWeight - effHealthyCeiling) * 10) / 10 : 0;
         const effOverweightLb = Math.round(effOverweightKg * 2.20462 * 10) / 10;
         const effWeeksToHealthy = Math.ceil(effOverweightKg / 0.5);
 
@@ -17049,10 +17229,11 @@
 
           // INTENT D: CREATINE & SUPPLEMENTS
           if (lower.includes('creatine') || lower.includes('supplement') || lower.includes('whey') || lower.includes('protein powder')) {
+            const weightContext = userWeight ? `for ${userWeight} kg Body Mass` : `(Evidence-Based Guidelines)`;
             const aiMsg = {
               id: 'ai-supp-' + Date.now(),
               sender: 'ai',
-              text: `💊 **Clinical Evidence on Supplements for ${userWeight} kg Body Mass**\n\n1. **Creatine Monohydrate (Grade A Evidence - ISSN)**:\n   • **Dosing**: 5g daily. Saturation takes ~21-28 days without loading.\n   • **Mechanism**: Phosphocreatine (PCr) resynthesis in Type II fast-twitch muscle fibers, augmenting high-intensity ATP-CP power output by 5-15%.\n   • **Hydration**: Increases intracellular water retention by 1-2 kg; drink an extra 500ml water daily.\n\n2. **Whey Protein Isolate / Concentrate (Grade A Evidence)**:\n   • **Timing**: Within 1-2 hours post-workout to saturate the leucine trigger (3.0g+ leucine).\n\n3. **Vitamin D3 & Omega-3 Fish Oil (Grade A/B Evidence)**:\n   • 2,000 - 4,000 IU Vitamin D3 daily for androgen receptor density and bone mineral health.\n   • 2-3g combined EPA/DHA Omega-3 for muscle protein synthesis sensitization and anti-inflammatory recovery.`,
+              text: `💊 **Clinical Evidence on Supplements ${weightContext}**\n\n1. **Creatine Monohydrate (Grade A Evidence - ISSN)**:\n   • **Dosing**: 5g daily (or 0.03-0.05 g/kg/day). Saturation takes ~21-28 days without loading.\n   • **Mechanism**: Phosphocreatine (PCr) resynthesis in Type II fast-twitch muscle fibers, augmenting high-intensity ATP-CP power output by 5-15%.\n   • **Hydration**: Increases intracellular water retention; drink an extra 500ml water daily.\n\n2. **Whey Protein Isolate / Concentrate (Grade A Evidence)**:\n   • **Timing**: Within 1-2 hours post-workout to saturate the leucine trigger (3.0g+ leucine).\n\n3. **Vitamin D3 & Omega-3 Fish Oil (Grade A/B Evidence)**:\n   • 2,000 - 4,000 IU Vitamin D3 daily for androgen receptor density and bone mineral health.\n   • 2-3g combined EPA/DHA Omega-3 for muscle protein synthesis sensitization and anti-inflammatory recovery.`,
               timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             };
             setMessages(prev => [...prev, aiMsg]);
@@ -17062,12 +17243,13 @@
 
           // INTENT E: PRE/POST WORKOUT NUTRITION
           if (lower.includes('pre workout') || lower.includes('pre-workout') || lower.includes('post workout') || lower.includes('before gym') || lower.includes('after gym')) {
-            const targetP = Math.round(userWeight * 0.4);
-            const targetC = Math.round(userWeight * 0.6);
+            const protLine = userWeight ? `~${Math.round(userWeight * 0.4)}g` : `0.4 g/kg bodyweight`;
+            const carbLine = userWeight ? `~${Math.round(userWeight * 0.6)}g` : `0.6 g/kg bodyweight`;
+            const weightHeader = userWeight ? `Personalized for ${userWeight} kg` : `Clinical Ratio Protocol`;
             const aiMsg = {
               id: 'ai-peri-' + Date.now(),
               sender: 'ai',
-              text: `⚡ **Peri-Workout Nutrition Protocol (Personalized for ${userWeight} kg)**\n\n• **Pre-Workout (60-90 mins prior)**:\n  - **Carbs**: ~${targetC}g fast-to-moderate GI clean carbs (e.g. 1 ripe banana + 40g cream of rice or oats) to top off hepatic and muscle glycogen.\n  - **Protein**: ~20-25g lean protein with minimal fats (e.g. 1 scoop whey or 3 egg whites) to ensure circulating amino acids without delayed gastric emptying.\n  - **Hydration**: 400-500ml water + pinch of pink Himalayan salt for sodium-glucose cotransport pump.\n\n• **Post-Workout (Within 2 hours)**:\n  - **Protein**: ~${targetP}g high-leucine protein (e.g. 160g chicken breast, 150g paneer, or 1.2 scoops whey) to stimulate mTORC1.\n  - **Carbs**: ~${targetC}g to accelerate glycogen resynthesis and suppress cortisol.`,
+              text: `⚡ **Peri-Workout Nutrition Protocol (${weightHeader})**\n\n• **Pre-Workout (60-90 mins prior)**:\n  - **Carbs**: ${carbLine} fast-to-moderate GI clean carbs (e.g. banana + oats or cream of rice) to top off glycogen.\n  - **Protein**: ~20-25g lean protein with minimal fats to ensure circulating amino acids.\n  - **Hydration**: 400-500ml water + pinch of pink Himalayan salt.\n\n• **Post-Workout (Within 2 hours)**:\n  - **Protein**: ${protLine} high-leucine protein to stimulate mTORC1.\n  - **Carbs**: ${carbLine} to accelerate glycogen resynthesis and suppress cortisol.`,
               timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             };
             setMessages(prev => [...prev, aiMsg]);
@@ -17077,10 +17259,13 @@
 
           // INTENT F: WEIGHT PLATEAU OR FAT LOSS STALL
           if (lower.includes('plateau') || lower.includes('stuck') || lower.includes('not losing') || lower.includes('stall')) {
+            const wtText = userWeight ? `at ${userWeight} kg` : '';
+            const refeedText = userTdee > 0 ? `(${userTdee} kcal)` : `(your calculated TDEE)`;
+            const protText = userWeight ? `${Math.round(userWeight * 2.0)}g` : `2.0 g/kg bodyweight`;
             const aiMsg = {
               id: 'ai-plateau-' + Date.now(),
               sender: 'ai',
-              text: `🔥 **Clinical Protocol: Breaking Fat Loss & Metabolic Plateaus**\n\n1. **The 3 Common Causes of a Plateau at ${userWeight} kg**:\n   • **Adaptive Thermogenesis**: Resting metabolic rate down-regulates by 5-10% as body mass decreases.\n   • **Unconscious NEAT Decline**: Non-Exercise Activity Thermogenesis (daily pacing, fidgeting) involuntarily drops.\n   • **Caloric Drift**: Unmeasured cooking oils, condiments, or weekend surpluses.\n\n2. **Actionable 3-Step Solution**:\n   • **Option A: The 48-Hour Carbohydrate Refeed**: Increase calories back to maintenance (${userTdee} kcal) for 2 days by adding 100g clean carbohydrates. This replenishes leptin and thyroid hormones.\n   • **Option B: Step Deficit**: Trim -150 kcal from daily intake while keeping protein locked at ${Math.round(userWeight * 2.0)}g.\n   • **Step Target**: Add 2,000 steps/day (e.g. a 20-minute post-meal walk) to restore NEAT without extra joint fatigue.`,
+              text: `🔥 **Clinical Protocol: Breaking Fat Loss & Metabolic Plateaus**\n\n1. **The 3 Common Causes of a Plateau ${wtText}**:\n   • **Adaptive Thermogenesis**: Resting metabolic rate down-regulates by 5-10% as body mass decreases.\n   • **Unconscious NEAT Decline**: Non-Exercise Activity Thermogenesis (daily pacing, fidgeting) involuntarily drops.\n   • **Caloric Drift**: Unmeasured cooking oils, condiments, or weekend surpluses.\n\n2. **Actionable 3-Step Solution**:\n   • **Option A: The 48-Hour Carbohydrate Refeed**: Increase calories back to maintenance ${refeedText} for 2 days by adding 100g clean carbohydrates.\n   • **Option B: Step Deficit**: Trim -150 kcal from daily intake while keeping protein locked at ${protText}.\n   • **Step Target**: Add 2,000 steps/day (e.g. a 20-minute post-meal walk) to restore NEAT.`,
               timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             };
             setMessages(prev => [...prev, aiMsg]);
@@ -17091,6 +17276,18 @@
           // INTENT G: DETECT WEIGHT AND GENERATE DIET PLAN
           const detectedWeightObj = detectWeightFromQuery(query);
           const activeWeight = detectedWeightObj ? detectedWeightObj.val : userWeight;
+
+          if (!activeWeight) {
+            const aiMsg = {
+              id: "ai-need-weight-" + Date.now(),
+              sender: "ai",
+              text: `⚖️ **Please Enter Your Body Weight First**\n\nNo default weight is pre-filled. Simply reply with your weight (e.g. **75 kg**, **85 kg vegetarian**, or **170 lbs muscle gain**) and I will build your personalized daily meal plan immediately!`,
+              timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+            };
+            setMessages(prev => [...prev, aiMsg]);
+            setIsTyping(false);
+            return;
+          }
 
           let detectedGoal = "fat_loss";
           if (lower.includes("bulk") || lower.includes("muscle") || lower.includes("hypertrophy") || lower.includes("gain")) {
@@ -17123,9 +17320,8 @@
 
           const newPlan = createDietPlanData(detectedGoal, detectedDiet, customCal, customProt, Math.floor(Math.random() * 10), activeWeight);
 
-          let responseText = "";
-          if (detectedWeightObj) {
-            responseText = `🎯 **Personalized Diet Plan for ${activeWeight} kg**\n`;
+          let responseText = `🎯 **Personalized Diet Plan for ${activeWeight} kg**\n`;
+          if (newPlan.bmi) {
             if (newPlan.isOverweight) {
               responseText += `• Biometrics: **+${newPlan.overweightKg} kg Above Healthy Range** (Target: ${newPlan.healthyCeilingKg} kg • ~${newPlan.weeksToHealthy} wks)\n`;
             } else if (newPlan.bmi < 18.5) {
@@ -17133,10 +17329,8 @@
             } else {
               responseText += `• Status: **Optimal Healthy BMI (${newPlan.bmi})**\n`;
             }
-            responseText += `• Energy: **${newPlan.totals.cal} kcal** | Protein: **${newPlan.totals.protein}g** | Carbs: **${newPlan.totals.carbs}g** | Fat: **${newPlan.totals.fat}g** | Fiber: **${newPlan.totals.fiber}g**`;
-          } else {
-            responseText = `💡 **Evidence-Based Fitness Guidance for ${userWeight} kg**\n\nHere is a scientifically structured plan tailored to your biometrics (${userWeight} kg, BMR: ${newPlan.bmr} kcal, TDEE: ${newPlan.tdee} kcal):`;
           }
+          responseText += `• Energy: **${newPlan.totals.cal} kcal** | Protein: **${newPlan.totals.protein}g** | Carbs: **${newPlan.totals.carbs}g** | Fat: **${newPlan.totals.fat}g** | Fiber: **${newPlan.totals.fiber}g**`;
 
           const aiMsg = {
             id: "ai-" + Date.now(),
@@ -17631,7 +17825,7 @@
                         </button>
 
                         {/* Button to save detected weight into profile */}
-                        {onUpdateUser && msg.analyzedWeight && Math.abs(msg.analyzedWeight - (user.currentWeightKg || 74.5)) > 0.1 && (
+                        {onUpdateUser && msg.analyzedWeight && Math.abs(msg.analyzedWeight - (parseFloat(user.currentWeightKg) || 0)) > 0.1 && (
                           <button
                             type="button"
                             onClick={() => {
@@ -17861,7 +18055,7 @@
 
                     <div className="p-3 rounded-xl bg-fm-elevated border border-fm-border">
                       <strong className="text-red-400 block mb-0.5">2. Biometric Few-Shot Context Grounding</strong>
-                      <span className="text-fm-muted">Dynamic prompt injection binds the user&apos;s active body weight ({userWeight} kg), height, BMR, TDEE ({userTdee} kcal), and surplus/deficit into the inference kernel.</span>
+                      <span className="text-fm-muted">Dynamic prompt injection binds the user&apos;s active body weight ({userWeight ? `${userWeight} kg` : 'not set yet'}), height, BMR, TDEE ({userTdee > 0 ? `${userTdee} kcal` : 'pending'}), and surplus/deficit into the inference kernel.</span>
                     </div>
 
                     <div className="p-3 rounded-xl bg-fm-elevated border border-fm-border">
